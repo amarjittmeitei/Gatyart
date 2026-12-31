@@ -21,6 +21,7 @@ public class SecurityConfig {
 				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 				.authorizeHttpRequests(requests -> requests
 						.requestMatchers("/api/v1/organizations/**").hasRole("PLATFORM_ADMIN")
+						.requestMatchers("/api/v1/me/**").hasRole("TENANT_ADMIN")
 						.anyRequest().permitAll())
 				.oauth2ResourceServer(oauth2 -> oauth2
 						.jwt(jwt -> jwt.jwtAuthenticationConverter(roleClaimConverter())))

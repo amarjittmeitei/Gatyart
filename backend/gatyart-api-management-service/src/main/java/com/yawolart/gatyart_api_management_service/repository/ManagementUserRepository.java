@@ -12,6 +12,8 @@ public interface ManagementUserRepository extends JpaRepository<ManagementUser, 
 	@EntityGraph(attributePaths = "role")
 	Optional<ManagementUser> findByUsername(String username);
 
+	Optional<ManagementUser> findByOrganizationId(Long organizationId);
+
 	boolean existsByOrganizationId(Long organizationId);
 
 }

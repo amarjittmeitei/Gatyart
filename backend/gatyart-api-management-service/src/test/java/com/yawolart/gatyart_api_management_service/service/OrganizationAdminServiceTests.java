@@ -20,6 +20,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.yawolart.gatyart_api_management_service.dto.CreateOrganizationAdminRequest;
+import com.yawolart.gatyart_api_management_service.dto.OrganizationAdminResponse;
+import com.yawolart.gatyart_api_management_service.dto.ResetPasswordRequest;
+import com.yawolart.gatyart_api_management_service.dto.UpdateOrganizationAdminRequest;
 import com.yawolart.gatyart_api_management_service.model.ManagementUser;
 import com.yawolart.gatyart_api_management_service.model.Organization;
 import com.yawolart.gatyart_api_management_service.model.Role;
@@ -88,6 +91,49 @@ class OrganizationAdminServiceTests {
 
 		assertThatExceptionOfType(ResponseStatusException.class).isThrownBy(() -> create(1L, PASSWORD))
 				.satisfies(ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
+	}
+
+	@Test
+	void updatesUsernameAndDisables() {
+		givenAdmin();
+
+		OrganizationAdminResponse updated = service.update(1L, new UpdateOrganizationAdminRequest("new-name", false));
+
+		assertThat(updated.username()).isEqualTo("new-name");
+		assertThat(updated.enabled()).isFalse();
+	}
+
+	@Test
+	void resetsPassword() {
+		ManagementUser admin = givenAdmin();
+
+		service.resetPassword(1L, new ResetPasswordRequest("another-long-password"));
+
+		assertThat(passwordEncoder.matches("another-long-password", admin.getPasswordHash())).isTrue();
+		assertThat(passwordEncoder.matches(PASSWORD, admin.getPasswordHash())).isFalse();
+	}
+
+	@Test
+	void deletesAdmin() {
+		ManagementUser admin = givenAdmin();
+
+		service.delete(1L);
+
+		verify(users).delete(admin);
+	}
+
+	@Test
+	void organizationWithoutAdminIsNotFound() {
+		when(users.findByOrganizationId(1L)).thenReturn(Optional.empty());
+
+		assertThatExceptionOfType(ResponseStatusException.class).isThrownBy(() -> service.get(1L))
+				.satisfies(ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+	}
+
+	private ManagementUser givenAdmin() {
+		ManagementUser admin = new ManagementUser(1L, tenantAdmin, "acme-admin", passwordEncoder.encode(PASSWORD));
+		when(users.findByOrganizationId(1L)).thenReturn(Optional.of(admin));
+		return admin;
 	}
 
 	private void assertRejected(Long organizationId, String password, HttpStatus expected) {

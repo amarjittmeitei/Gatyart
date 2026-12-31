@@ -57,4 +57,15 @@ public class ManagementUser {
 		this.updatedAt = this.createdAt;
 	}
 
+	public void update(String username, boolean enabled) {
+		this.username = username;
+		this.enabled = enabled;
+		this.updatedAt = Instant.now();
+	}
+
+	public void changePassword(String passwordHash) {
+		this.passwordHash = passwordHash;
+		this.updatedAt = Instant.now();
+	}
+
 }
