@@ -52,6 +52,12 @@ public class TenantAccountService {
 				new UpdateOrganizationRequest(request.name(), organization.getStatus()));
 	}
 
+	/** For other tenant endpoints: rejects accounts that were blocked after their token was issued. */
+	public void requireActive(Long organizationId, String username) {
+		requireActiveOrganization(organizationId);
+		requireActiveAdmin(organizationId, username);
+	}
+
 	/** A token outlives a disabled or deleted account by up to an hour, so check the database too. */
 	private ManagementUser requireActiveAdmin(Long organizationId, String username) {
 		return users.findByOrganizationId(organizationId)

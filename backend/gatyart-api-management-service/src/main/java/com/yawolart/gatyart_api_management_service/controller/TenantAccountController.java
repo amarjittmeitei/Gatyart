@@ -33,7 +33,11 @@ public class TenantAccountController {
 			@AuthenticationPrincipal Jwt token,
 			@Valid @RequestBody ChangePasswordRequest request
 	){
-		tenantAccountService.changePassword(organizationId(token), token.getSubject(), request);
+		tenantAccountService.changePassword(
+				organizationId(token),
+				token.getSubject(),
+				request
+		);
 	}
 
 	@PutMapping("/organization")
@@ -41,7 +45,10 @@ public class TenantAccountController {
 			@AuthenticationPrincipal Jwt token,
 			@Valid @RequestBody RenameOrganizationRequest request
 	){
-		return tenantAccountService.renameOrganization(organizationId(token), token.getSubject(), request);
+		return tenantAccountService.renameOrganization(
+				organizationId(token),
+				token.getSubject(),
+				request);
 	}
 
 	private Long organizationId(Jwt token) {
