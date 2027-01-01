@@ -21,12 +21,14 @@ import com.yawolart.gatyart_api_management_service.configuration.AuthConfig;
 import com.yawolart.gatyart_api_management_service.configuration.SecurityConfig;
 import com.yawolart.gatyart_api_management_service.dto.ChangePasswordRequest;
 import com.yawolart.gatyart_api_management_service.dto.RenameOrganizationRequest;
+import com.yawolart.gatyart_api_management_service.repository.AuditRecordRepository;
+import com.yawolart.gatyart_api_management_service.service.AuditService;
 import com.yawolart.gatyart_api_management_service.service.TenantAccountService;
 
 /** Needs no database. */
 @WebMvcTest(controllers = TenantAccountController.class,
 		properties = "gatyart.jwt.secret=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
-@Import({ AuthConfig.class, SecurityConfig.class })
+@Import({ AuthConfig.class, SecurityConfig.class, AuditService.class })
 class TenantAccountControllerTests {
 
 	private static final String PASSWORD_JSON = """
@@ -38,6 +40,9 @@ class TenantAccountControllerTests {
 
 	@Autowired
 	private MockMvc mvc;
+
+	@MockitoBean
+	private AuditRecordRepository auditRecords;
 
 	@MockitoBean
 	private TenantAccountService tenantAccountService;

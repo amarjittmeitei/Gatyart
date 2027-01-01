@@ -1,8 +1,10 @@
 package com.yawolart.gatyart_api_management_service.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -16,6 +18,7 @@ import java.time.Instant;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -30,13 +33,16 @@ import org.springframework.web.server.ResponseStatusException;
 import com.yawolart.gatyart_api_management_service.configuration.AuthConfig;
 import com.yawolart.gatyart_api_management_service.configuration.SecurityConfig;
 import com.yawolart.gatyart_api_management_service.dto.ApiRouteResponse;
+import com.yawolart.gatyart_api_management_service.model.AuditRecord;
+import com.yawolart.gatyart_api_management_service.repository.AuditRecordRepository;
 import com.yawolart.gatyart_api_management_service.service.ApiRouteService;
+import com.yawolart.gatyart_api_management_service.service.AuditService;
 import com.yawolart.gatyart_api_management_service.service.TenantAccountService;
 
 /** Needs no database. */
 @WebMvcTest(controllers = ApiRouteController.class,
 		properties = "gatyart.jwt.secret=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
-@Import({ AuthConfig.class, SecurityConfig.class })
+@Import({ AuthConfig.class, SecurityConfig.class, AuditService.class })
 class ApiRouteControllerTests {
 
 	private static final String PATH = "/api/v1/me/routes";
@@ -50,6 +56,9 @@ class ApiRouteControllerTests {
 	private MockMvc mvc;
 
 	@MockitoBean
+	private AuditRecordRepository auditRecords;
+
+	@MockitoBean
 	private ApiRouteService apiRouteService;
 
 	@MockitoBean
@@ -60,9 +69,16 @@ class ApiRouteControllerTests {
 		when(apiRouteService.create(eq(7L), any())).thenReturn(new ApiRouteResponse("orders", "Orders", "/orders/**",
 				"http://orders:8080", "", List.of("GET"), null, 3000, false, true, 1, Instant.EPOCH, Instant.EPOCH));
 
-		mvc.perform(post(PATH).with(user("TENANT_ADMIN")).contentType(MediaType.APPLICATION_JSON).content(ROUTE_JSON))
+		mvc.perform(post(PATH).with(user("TENANT_ADMIN")).header("X-Correlation-Id", "request-1")
+				.contentType(MediaType.APPLICATION_JSON).content(ROUTE_JSON))
 				.andExpect(status().isCreated())
-				.andExpect(header().string("Location", PATH + "/orders"));
+				.andExpect(header().string("Location", PATH + "/orders"))
+				.andExpect(header().string("X-Correlation-Id", "request-1"));
+
+		ArgumentCaptor<AuditRecord> saved = ArgumentCaptor.forClass(AuditRecord.class);
+		verify(auditRecords).save(saved.capture());
+		assertThat(saved.getValue().getAction()).isEqualTo("CREATE_ROUTE");
+		assertThat(saved.getValue().getCorrelationId()).isEqualTo("request-1");
 	}
 
 	@Test

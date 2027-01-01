@@ -12,6 +12,8 @@ import org.springframework.web.bind.annotation.RestController;
 import com.yawolart.gatyart_api_management_service.dto.ChangePasswordRequest;
 import com.yawolart.gatyart_api_management_service.dto.OrganizationResponse;
 import com.yawolart.gatyart_api_management_service.dto.RenameOrganizationRequest;
+import com.yawolart.gatyart_api_management_service.model.AuditAction;
+import com.yawolart.gatyart_api_management_service.service.AuditService;
 import com.yawolart.gatyart_api_management_service.service.TenantAccountService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -27,17 +29,20 @@ public class TenantAccountController {
 
 	private final TenantAccountService tenantAccountService;
 
+	private final AuditService auditService;
+
 	@PutMapping("/password")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void changePassword(
 			@AuthenticationPrincipal Jwt token,
 			@Valid @RequestBody ChangePasswordRequest request
 	){
-		tenantAccountService.changePassword(
-				organizationId(token),
-				token.getSubject(),
-				request
-		);
+		auditService.run(token, AuditAction.CHANGE_PASSWORD, token.getSubject(), null,
+				() -> tenantAccountService.changePassword(
+						organizationId(token),
+						token.getSubject(),
+						request
+				));
 	}
 
 	@PutMapping("/organization")
@@ -45,10 +50,15 @@ public class TenantAccountController {
 			@AuthenticationPrincipal Jwt token,
 			@Valid @RequestBody RenameOrganizationRequest request
 	){
-		return tenantAccountService.renameOrganization(
-				organizationId(token),
-				token.getSubject(),
-				request);
+		return auditService.call(
+				token,
+				AuditAction.RENAME_ORGANIZATION,
+				String.valueOf(organizationId(token)),
+				"New name: " + request.name(),
+				() -> tenantAccountService.renameOrganization(
+						organizationId(token),
+						token.getSubject(),
+						request));
 	}
 
 	private Long organizationId(Jwt token) {

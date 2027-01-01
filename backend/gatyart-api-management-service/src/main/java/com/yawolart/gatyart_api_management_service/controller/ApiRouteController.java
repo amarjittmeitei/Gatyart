@@ -22,7 +22,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.yawolart.gatyart_api_management_service.dto.ApiRouteRequest;
 import com.yawolart.gatyart_api_management_service.dto.ApiRouteResponse;
+import com.yawolart.gatyart_api_management_service.model.AuditAction;
 import com.yawolart.gatyart_api_management_service.service.ApiRouteService;
+import com.yawolart.gatyart_api_management_service.service.AuditService;
 import com.yawolart.gatyart_api_management_service.service.TenantAccountService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -39,12 +41,16 @@ public class ApiRouteController {
 
 	private final TenantAccountService tenantAccountService;
 
+	private final AuditService auditService;
+
 	@PostMapping
 	public ResponseEntity<ApiRouteResponse> create(
 			@AuthenticationPrincipal Jwt token,
 			@Valid @RequestBody ApiRouteRequest request
 	){
-		ApiRouteResponse created = apiRouteService.create(activeOrganizationId(token), request);
+		ApiRouteResponse created = auditService.call(token, AuditAction.CREATE_ROUTE, request.routeId(),
+				summary(request),
+				() -> apiRouteService.create(activeOrganizationId(token), request));
 		return ResponseEntity.created(URI.create("/api/v1/me/routes/" + created.routeId())).body(created);
 	}
 
@@ -71,7 +77,8 @@ public class ApiRouteController {
 			@PathVariable String routeId,
 			@Valid @RequestBody ApiRouteRequest request
 	){
-		return apiRouteService.update(activeOrganizationId(token), routeId, request);
+		return auditService.call(token, AuditAction.UPDATE_ROUTE, routeId, summary(request),
+				() -> apiRouteService.update(activeOrganizationId(token), routeId, request));
 	}
 
 	@DeleteMapping("/{routeId}")
@@ -79,7 +86,12 @@ public class ApiRouteController {
 	public void delete(
 			@AuthenticationPrincipal Jwt token,
 			@PathVariable String routeId) {
-		apiRouteService.delete(activeOrganizationId(token), routeId);
+		auditService.run(token, AuditAction.DELETE_ROUTE, routeId, null,
+				() -> apiRouteService.delete(activeOrganizationId(token), routeId));
+	}
+
+	private String summary(ApiRouteRequest request) {
+		return request.pathPattern() + " -> " + request.targetBaseUrl() + ", active=" + request.active();
 	}
 
 	/** The organization comes from the signed token, never from the request. */
