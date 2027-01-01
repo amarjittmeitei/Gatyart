@@ -11,7 +11,9 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.yawolart.gatyart_api_management_service.dto.ApiRouteRequest;
 import com.yawolart.gatyart_api_management_service.dto.ApiRouteResponse;
+import com.yawolart.gatyart_api_management_service.dto.RouteVersionResponse;
 import com.yawolart.gatyart_api_management_service.model.ApiRoute;
+import com.yawolart.gatyart_api_management_service.model.RouteChangeType;
 import com.yawolart.gatyart_api_management_service.repository.ApiRouteRepository;
 import lombok.RequiredArgsConstructor;
 
@@ -23,12 +25,17 @@ public class ApiRouteService {
 
 	private final ApiRouteRepository routes;
 
+	private final RouteHistoryService routeHistoryService;
+
 	@Transactional
 	public ApiRouteResponse create(
 			Long organizationId,
 			ApiRouteRequest request
 	){
-		return save(new ApiRoute(organizationId, request));
+		long version = routeHistoryService.nextVersion(organizationId, request.routeId());
+		ApiRouteResponse created = save(new ApiRoute(organizationId, request, version));
+		routeHistoryService.record(organizationId, created.configurationVersion(), RouteChangeType.CREATED, created);
+		return created;
 	}
 
 	public Page<ApiRouteResponse> list(
@@ -52,12 +59,30 @@ public class ApiRouteService {
 					"The routeId of a route cannot be changed");
 		}
 		route.update(request);
-		return save(route);
+		ApiRouteResponse updated = save(route);
+		routeHistoryService.record(organizationId, updated.configurationVersion(), RouteChangeType.UPDATED, updated);
+		return updated;
 	}
 
 	@Transactional
 	public void delete(Long organizationId, String routeId) {
-		routes.delete(find(organizationId, routeId));
+		ApiRoute route = find(organizationId, routeId);
+		ApiRouteResponse deleted = ApiRouteResponse.from(route);
+		try {
+			routes.delete(route);
+			routes.flush();
+		}
+		catch (OptimisticLockingFailureException ex) {
+			throw changedBySomeoneElse(ex);
+		}
+		// Deleting counts as a version too, and keeps the last settings
+		routeHistoryService.record(organizationId, deleted.configurationVersion() + 1, RouteChangeType.DELETED,
+				deleted);
+	}
+
+	/** Also works for deleted routes. */
+	public Page<RouteVersionResponse> history(Long organizationId, String routeId, Pageable pageable) {
+		return routeHistoryService.list(organizationId, routeId, pageable);
 	}
 
 	private ApiRouteResponse save(ApiRoute route) {
@@ -65,16 +90,18 @@ public class ApiRouteService {
 			return ApiRouteResponse.from(routes.saveAndFlush(route));
 		}
 		catch (OptimisticLockingFailureException ex) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT,
-					"This route was changed by someone else. Reload it and try again",
-					ex
-			);
+			throw changedBySomeoneElse(ex);
 		}
 		catch (DataIntegrityViolationException ex) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT,
 					"Route '" + route.getRouteId() + "' already exists", ex
 			);
 		}
+	}
+
+	private ResponseStatusException changedBySomeoneElse(OptimisticLockingFailureException ex) {
+		return new ResponseStatusException(HttpStatus.CONFLICT,
+				"This route was changed by someone else. Reload it and try again", ex);
 	}
 
 	private ApiRoute find(Long organizationId, String routeId) {

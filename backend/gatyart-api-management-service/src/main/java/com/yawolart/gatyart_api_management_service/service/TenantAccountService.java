@@ -24,17 +24,16 @@ import lombok.RequiredArgsConstructor;
 public class TenantAccountService {
 
 	private final ManagementUserRepository users;
-
 	private final OrganizationRepository organizations;
-
 	private final OrganizationAdminService organizationAdminService;
-
 	private final OrganizationService organizationService;
-
 	private final PasswordEncoder passwordEncoder;
 
 	@Transactional
-	public void changePassword(Long organizationId, String username, ChangePasswordRequest request) {
+	public void changePassword(
+			Long organizationId,
+			String username,
+			ChangePasswordRequest request) {
 		requireActiveOrganization(organizationId);
 		ManagementUser admin = requireActiveAdmin(organizationId, username);
 		if (!passwordEncoder.matches(request.oldPassword(), admin.getPasswordHash())) {
@@ -75,7 +74,9 @@ public class TenantAccountService {
 	}
 
 	private ResponseStatusException accountInactive() {
-		return new ResponseStatusException(HttpStatus.UNAUTHORIZED, "This login is no longer valid. Log in again");
+		return new ResponseStatusException(
+				HttpStatus.UNAUTHORIZED,
+				"This login is no longer valid. Log in again");
 	}
 
 }

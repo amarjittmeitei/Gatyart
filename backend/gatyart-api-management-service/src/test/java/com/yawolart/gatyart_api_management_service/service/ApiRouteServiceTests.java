@@ -3,7 +3,11 @@ package com.yawolart.gatyart_api_management_service.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Optional;
@@ -19,6 +23,7 @@ import org.springframework.web.server.ResponseStatusException;
 import com.yawolart.gatyart_api_management_service.dto.ApiRouteRequest;
 import com.yawolart.gatyart_api_management_service.dto.ApiRouteResponse;
 import com.yawolart.gatyart_api_management_service.model.ApiRoute;
+import com.yawolart.gatyart_api_management_service.model.RouteChangeType;
 import com.yawolart.gatyart_api_management_service.repository.ApiRouteRepository;
 
 /** Needs no database. */
@@ -26,13 +31,16 @@ class ApiRouteServiceTests {
 
 	private final ApiRouteRepository routes = mock(ApiRouteRepository.class);
 
-	private final ApiRouteService service = new ApiRouteService(routes);
+	private final RouteHistoryService history = mock(RouteHistoryService.class);
+
+	private final ApiRouteService service = new ApiRouteService(routes, history);
 
 	@BeforeEach
 	void setUp() {
+		when(history.nextVersion(7L, "orders")).thenReturn(1L);
 		when(routes.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
 		when(routes.findByOrganizationIdAndRouteId(7L, "orders"))
-				.thenReturn(Optional.of(new ApiRoute(7L, request("orders", "GET", "POST"))));
+				.thenReturn(Optional.of(new ApiRoute(7L, request("orders", "GET", "POST"), 4)));
 	}
 
 	@Test
@@ -70,6 +78,25 @@ class ApiRouteServiceTests {
 		when(routes.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("duplicate"));
 
 		assertRejected(HttpStatus.CONFLICT, () -> service.create(7L, request("orders", "GET")));
+		verify(history, never()).record(any(), anyLong(), any(), any());
+	}
+
+	@Test
+	void recordsEveryChange() {
+		ApiRouteResponse created = service.create(7L, request("orders", "GET"));
+		ApiRouteResponse updated = service.update(7L, "orders", request("orders", "GET"));
+		service.delete(7L, "orders");
+
+		verify(history).record(7L, 1, RouteChangeType.CREATED, created);
+		verify(history).record(7L, updated.configurationVersion(), RouteChangeType.UPDATED, updated);
+		verify(history).record(eq(7L), eq(5L), eq(RouteChangeType.DELETED), any());
+	}
+
+	@Test
+	void recreatedRouteContinuesNumbering() {
+		when(history.nextVersion(7L, "orders")).thenReturn(6L);
+
+		assertThat(service.create(7L, request("orders", "GET")).configurationVersion()).isEqualTo(6);
 	}
 
 	private ApiRouteRequest request(String routeId, String... methods) {

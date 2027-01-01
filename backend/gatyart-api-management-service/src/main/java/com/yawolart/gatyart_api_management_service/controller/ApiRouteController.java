@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.yawolart.gatyart_api_management_service.dto.ApiRouteRequest;
 import com.yawolart.gatyart_api_management_service.dto.ApiRouteResponse;
+import com.yawolart.gatyart_api_management_service.dto.RouteVersionResponse;
 import com.yawolart.gatyart_api_management_service.model.AuditAction;
 import com.yawolart.gatyart_api_management_service.service.ApiRouteService;
 import com.yawolart.gatyart_api_management_service.service.AuditService;
@@ -38,9 +39,7 @@ import lombok.RequiredArgsConstructor;
 public class ApiRouteController {
 
 	private final ApiRouteService apiRouteService;
-
 	private final TenantAccountService tenantAccountService;
-
 	private final AuditService auditService;
 
 	@PostMapping
@@ -48,9 +47,13 @@ public class ApiRouteController {
 			@AuthenticationPrincipal Jwt token,
 			@Valid @RequestBody ApiRouteRequest request
 	){
-		ApiRouteResponse created = auditService.call(token, AuditAction.CREATE_ROUTE, request.routeId(),
+		ApiRouteResponse created = auditService.call(
+				token,
+				AuditAction.CREATE_ROUTE,
+				request.routeId(),
 				summary(request),
-				() -> apiRouteService.create(activeOrganizationId(token), request));
+				() -> apiRouteService.create(activeOrganizationId(token),
+						request));
 		return ResponseEntity.created(URI.create("/api/v1/me/routes/" + created.routeId())).body(created);
 	}
 
@@ -61,7 +64,8 @@ public class ApiRouteController {
 			@RequestParam(defaultValue = "20") @Min(1) @Max(100) int size
 	){
 		return new PagedModel<>(
-				apiRouteService.list(activeOrganizationId(token), PageRequest.of(page, size, Sort.by("routeId"))));
+				apiRouteService.list(activeOrganizationId(token),
+						PageRequest.of(page, size, Sort.by("routeId"))));
 	}
 
 	@GetMapping("/{routeId}")
@@ -77,7 +81,11 @@ public class ApiRouteController {
 			@PathVariable String routeId,
 			@Valid @RequestBody ApiRouteRequest request
 	){
-		return auditService.call(token, AuditAction.UPDATE_ROUTE, routeId, summary(request),
+		return auditService.call(
+				token,
+				AuditAction.UPDATE_ROUTE,
+				routeId,
+				summary(request),
 				() -> apiRouteService.update(activeOrganizationId(token), routeId, request));
 	}
 
@@ -86,8 +94,24 @@ public class ApiRouteController {
 	public void delete(
 			@AuthenticationPrincipal Jwt token,
 			@PathVariable String routeId) {
-		auditService.run(token, AuditAction.DELETE_ROUTE, routeId, null,
+		auditService.run(
+				token,
+				AuditAction.DELETE_ROUTE,
+				routeId,
+				null,
 				() -> apiRouteService.delete(activeOrganizationId(token), routeId));
+	}
+
+	/** Newest first. Also works for deleted routes. */
+	@GetMapping("/{routeId}/versions")
+	public PagedModel<RouteVersionResponse> history(
+			@AuthenticationPrincipal Jwt token,
+			@PathVariable String routeId,
+			@RequestParam(defaultValue = "0") @Min(0) int page,
+			@RequestParam(defaultValue = "20") @Min(1) @Max(100) int size
+	){
+		return new PagedModel<>(apiRouteService.history(activeOrganizationId(token), routeId,
+				PageRequest.of(page, size, Sort.by("versionNumber").descending())));
 	}
 
 	private String summary(ApiRouteRequest request) {

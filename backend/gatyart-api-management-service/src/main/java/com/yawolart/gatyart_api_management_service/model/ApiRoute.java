@@ -71,7 +71,7 @@ public class ApiRoute {
 	/** Hibernate adds 1 on every update, and rejects an update based on an older version. */
 	@Version
 	@Column(nullable = false)
-	private long configurationVersion = 1;
+	private long configurationVersion;
 
 	@Column(nullable = false, updatable = false)
 	private Instant createdAt;
@@ -79,9 +79,11 @@ public class ApiRoute {
 	@Column(nullable = false)
 	private Instant updatedAt;
 
-	public ApiRoute(Long organizationId, ApiRouteRequest request) {
+	/** firstVersion is 1, or higher when a deleted route with the same routeId is being replaced. */
+	public ApiRoute(Long organizationId, ApiRouteRequest request, long firstVersion) {
 		this.organizationId = organizationId;
 		this.routeId = request.routeId();
+		this.configurationVersion = firstVersion;
 		this.createdAt = Instant.now();
 		update(request);
 	}

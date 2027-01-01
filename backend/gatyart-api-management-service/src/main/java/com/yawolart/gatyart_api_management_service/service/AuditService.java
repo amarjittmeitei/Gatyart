@@ -26,14 +26,25 @@ public class AuditService {
 
 	private final AuditRecordRepository auditRecords;
 
-	public void run(Jwt token, AuditAction action, String resourceId, String details, Runnable change) {
+	public void run(
+			Jwt token,
+			AuditAction action,
+			String resourceId,
+			String details,
+			Runnable change
+	){
 		call(token, action, resourceId, details, () -> {
 			change.run();
 			return null;
 		});
 	}
 
-	public <T> T call(Jwt token, AuditAction action, String resourceId, String details, Supplier<T> change) {
+	public <T> T call(
+			Jwt token,
+			AuditAction action,
+			String resourceId,
+			String details,
+			Supplier<T> change) {
 		long startedAt = System.nanoTime();
 		T value;
 		try {
@@ -47,8 +58,14 @@ public class AuditService {
 		return value;
 	}
 
-	private void save(Jwt token, AuditAction action, String resourceId, long startedAt, String result,
-			String details) {
+	private void save(
+			Jwt token,
+			AuditAction action,
+			String resourceId,
+			long startedAt,
+			String result,
+			String details
+	){
 		try {
 			auditRecords.save(AuditRecord.builder()
 					.organizationId(token.getClaim("organization_id"))
