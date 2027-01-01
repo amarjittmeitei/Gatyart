@@ -1,8 +1,11 @@
 package com.yawolart.gatyart_api_management_service.dto;
 
+import java.util.List;
 import java.util.Set;
 
 import com.yawolart.gatyart_api_management_service.helper.HttpBaseUrl;
+import com.yawolart.gatyart_api_management_service.helper.ValidHeaderRules;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -11,7 +14,8 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-/** targetPathPrefix may be left out. requestsPerMinute may be left out, which means no limit. */
+/** targetPathPrefix may be left out. requestsPerMinute may be left out, which means no limit.
+ * headerRules may be left out, which means no rules. */
 public record ApiRouteRequest(
 		@NotNull @Size(max = 100)
 		@Pattern(regexp = "[a-z0-9]+(-[a-z0-9]+)*",
@@ -43,7 +47,10 @@ public record ApiRouteRequest(
 
 		@NotNull Boolean idempotencyEnabled,
 
-		@NotNull Boolean active) {
+		@NotNull Boolean active,
+
+		@Size(max = 50) @ValidHeaderRules
+		List<@NotNull @Valid HeaderRule> headerRules) {
 
 	/** One plain path segment that is not "." or "..", which could climb out of the intended path. */
 	private static final String SEGMENT = "(?!\\.{1,2}(?:/|$))[A-Za-z0-9._~-]+";

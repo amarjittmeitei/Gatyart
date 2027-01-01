@@ -67,7 +67,7 @@ class ApiRouteControllerTests {
 	@Test
 	void createsInOrganizationFromToken() throws Exception {
 		when(apiRouteService.create(eq(7L), any())).thenReturn(new ApiRouteResponse("orders", "Orders", "/orders/**",
-				"http://orders:8080", "", List.of("GET"), null, 3000, false, true, 1, Instant.EPOCH, Instant.EPOCH));
+				"http://orders:8080", "", List.of("GET"), null, 3000, false, true, List.of(), 1, Instant.EPOCH, Instant.EPOCH));
 
 		mvc.perform(post(PATH).with(user("TENANT_ADMIN")).header("X-Correlation-Id", "request-1")
 				.contentType(MediaType.APPLICATION_JSON).content(ROUTE_JSON))
@@ -107,6 +107,25 @@ class ApiRouteControllerTests {
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.errors.targetBaseUrl").exists())
 				.andExpect(jsonPath("$.errors.responseTimeoutMs").exists());
+	}
+
+	@Test
+	void rejectsUnsafeHeaderRules() throws Exception {
+		String hostRule = ROUTE_JSON.replace("\"active\": true", """
+				"active": true, "headerRules": [
+				{"direction": "REQUEST", "action": "SET", "name": "Host", "value": "internal"}]""");
+		String lineBreak = ROUTE_JSON.replace("\"active\": true", """
+				"active": true, "headerRules": [
+				{"direction": "REQUEST", "action": "SET", "name": "X-Tenant", "value": "a\\r\\nX-Admin: true"}]""");
+
+		mvc.perform(post(PATH).with(user("TENANT_ADMIN")).contentType(MediaType.APPLICATION_JSON).content(hostRule))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors.headerRules").exists());
+		mvc.perform(post(PATH).with(user("TENANT_ADMIN")).contentType(MediaType.APPLICATION_JSON).content(lineBreak))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors['headerRules[0].value']").exists());
+
+		verifyNoInteractions(apiRouteService);
 	}
 
 	private RequestPostProcessor user(String role) {

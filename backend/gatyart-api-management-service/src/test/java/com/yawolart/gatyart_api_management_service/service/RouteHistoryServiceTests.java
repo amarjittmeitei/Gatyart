@@ -31,7 +31,7 @@ class RouteHistoryServiceTests {
 	@Test
 	void savesRouteAsJsonAndReturnsItAsJson() {
 		service.record(7L, 2, RouteChangeType.UPDATED, new ApiRouteResponse("orders", "Orders", "/orders/**",
-				"http://orders:8080", "", List.of("GET"), null, 3000, false, true, 2, Instant.EPOCH, Instant.EPOCH));
+				"http://orders:8080", "", List.of("GET"), null, 3000, false, true, List.of(), 2, Instant.EPOCH, Instant.EPOCH));
 
 		ArgumentCaptor<RouteConfigurationVersion> saved = ArgumentCaptor.forClass(RouteConfigurationVersion.class);
 		verify(versions).save(saved.capture());

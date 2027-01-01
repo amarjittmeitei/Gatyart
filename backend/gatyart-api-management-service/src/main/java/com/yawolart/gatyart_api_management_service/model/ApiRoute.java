@@ -1,12 +1,15 @@
 package com.yawolart.gatyart_api_management_service.model;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import org.hibernate.annotations.BatchSize;
 
 import com.yawolart.gatyart_api_management_service.dto.ApiRouteRequest;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -15,6 +18,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import lombok.AccessLevel;
@@ -55,6 +59,10 @@ public class ApiRoute {
 	@CollectionTable(name = "route_allowed_methods", joinColumns = @JoinColumn(name = "route_pk"))
 	@Column(name = "http_method", nullable = false, length = 10)
 	private Set<String> allowedMethods = new HashSet<>();
+
+	@BatchSize(size = 100)
+	@OneToMany(mappedBy = "route", cascade = CascadeType.ALL, orphanRemoval = true)
+	private List<RouteHeaderRule> headerRules = new ArrayList<>();
 
 	/** Null means no limit. */
 	private Integer requestsPerMinute;
@@ -100,6 +108,10 @@ public class ApiRoute {
 		this.idempotencyEnabled = request.idempotencyEnabled();
 		this.active = request.active();
 		this.updatedAt = Instant.now();
+		this.headerRules.clear();
+		if (request.headerRules() != null) {
+			request.headerRules().forEach(rule -> this.headerRules.add(new RouteHeaderRule(this, rule)));
+		}
 	}
 
 }

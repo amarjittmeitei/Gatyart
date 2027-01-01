@@ -87,7 +87,12 @@ public class ApiRouteService {
 
 	private ApiRouteResponse save(ApiRoute route) {
 		try {
-			return ApiRouteResponse.from(routes.saveAndFlush(route));
+			// An existing route is already tracked by Hibernate. Saving it again would copy its header rules
+			if (route.getId() == null) {
+				routes.save(route);
+			}
+			routes.flush();
+			return ApiRouteResponse.from(route);
 		}
 		catch (OptimisticLockingFailureException ex) {
 			throw changedBySomeoneElse(ex);

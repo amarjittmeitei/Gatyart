@@ -1,6 +1,7 @@
 package com.yawolart.gatyart_api_management_service.dto;
 
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 
 import com.yawolart.gatyart_api_management_service.model.ApiRoute;
@@ -16,6 +17,7 @@ public record ApiRouteResponse(
 		int responseTimeoutMs,
 		boolean idempotencyEnabled,
 		boolean active,
+		List<HeaderRule> headerRules,
 		long configurationVersion,
 		Instant createdAt,
 		Instant updatedAt) {
@@ -32,6 +34,10 @@ public record ApiRouteResponse(
 				route.getResponseTimeoutMs(),
 				route.isIdempotencyEnabled(),
 				route.isActive(),
+				route.getHeaderRules().stream()
+						.map(HeaderRule::from)
+						.sorted(Comparator.comparing(HeaderRule::direction).thenComparing(HeaderRule::name))
+						.toList(),
 				route.getConfigurationVersion(),
 				route.getCreatedAt(),
 				route.getUpdatedAt());

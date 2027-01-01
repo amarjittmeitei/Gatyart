@@ -10,6 +10,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -22,7 +23,10 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.yawolart.gatyart_api_management_service.dto.ApiRouteRequest;
 import com.yawolart.gatyart_api_management_service.dto.ApiRouteResponse;
+import com.yawolart.gatyart_api_management_service.dto.HeaderRule;
 import com.yawolart.gatyart_api_management_service.model.ApiRoute;
+import com.yawolart.gatyart_api_management_service.model.HeaderAction;
+import com.yawolart.gatyart_api_management_service.model.HeaderDirection;
 import com.yawolart.gatyart_api_management_service.model.RouteChangeType;
 import com.yawolart.gatyart_api_management_service.repository.ApiRouteRepository;
 
@@ -38,7 +42,6 @@ class ApiRouteServiceTests {
 	@BeforeEach
 	void setUp() {
 		when(history.nextVersion(7L, "orders")).thenReturn(1L);
-		when(routes.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
 		when(routes.findByOrganizationIdAndRouteId(7L, "orders"))
 				.thenReturn(Optional.of(new ApiRoute(7L, request("orders", "GET", "POST"), 4)));
 	}
@@ -60,6 +63,23 @@ class ApiRouteServiceTests {
 	}
 
 	@Test
+	void updateReplacesHeaderRules() {
+		HeaderRule setTenant = new HeaderRule(HeaderDirection.REQUEST, HeaderAction.SET, "X-Tenant", "acme");
+		HeaderRule removeServer = new HeaderRule(HeaderDirection.RESPONSE, HeaderAction.REMOVE, "Server", null);
+
+		assertThat(service.update(7L, "orders", withRules(List.of(removeServer, setTenant))).headerRules())
+				.containsExactly(setTenant, removeServer);
+		assertThat(service.update(7L, "orders", withRules(List.of(removeServer))).headerRules())
+				.containsExactly(removeServer);
+		assertThat(service.update(7L, "orders", withRules(null)).headerRules()).isEmpty();
+	}
+
+	private ApiRouteRequest withRules(List<HeaderRule> rules) {
+		return new ApiRouteRequest("orders", "Orders", "/orders/**", "http://orders:8080", null, Set.of("GET"), null,
+				3000, false, true, rules);
+	}
+
+	@Test
 	void routeIdCannotChange() {
 		assertRejected(HttpStatus.BAD_REQUEST, () -> service.update(7L, "orders", request("renamed", "GET")));
 	}
@@ -75,7 +95,7 @@ class ApiRouteServiceTests {
 
 	@Test
 	void duplicateIsConflict() {
-		when(routes.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("duplicate"));
+		when(routes.save(any())).thenThrow(new DataIntegrityViolationException("duplicate"));
 
 		assertRejected(HttpStatus.CONFLICT, () -> service.create(7L, request("orders", "GET")));
 		verify(history, never()).record(any(), anyLong(), any(), any());
@@ -101,7 +121,7 @@ class ApiRouteServiceTests {
 
 	private ApiRouteRequest request(String routeId, String... methods) {
 		return new ApiRouteRequest(routeId, "Orders", "/orders/**", "http://orders:8080", null, Set.of(methods), null,
-				3000, false, true);
+				3000, false, true, null);
 	}
 
 	private void assertRejected(HttpStatus expected, ThrowingCallable call) {
