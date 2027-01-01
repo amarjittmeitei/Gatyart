@@ -81,6 +81,12 @@ class TenantAccountServiceTests {
 	}
 
 	@Test
+	void showsOwnOrganizationOnlyWhileActive() {
+		assertThat(service.getOrganization(1L, "acme-admin").slug()).isEqualTo("acme");
+		assertRejected(HttpStatus.UNAUTHORIZED, () -> service.getOrganization(1L, "previous-admin"));
+	}
+
+	@Test
 	void rejectsDisabledAdmin() {
 		admin.update("acme-admin", false);
 

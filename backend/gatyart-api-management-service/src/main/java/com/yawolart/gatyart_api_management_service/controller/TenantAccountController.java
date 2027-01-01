@@ -3,6 +3,7 @@ package com.yawolart.gatyart_api_management_service.controller;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -43,6 +44,11 @@ public class TenantAccountController {
 						token.getSubject(),
 						request
 				));
+	}
+
+	@GetMapping("/organization")
+	public OrganizationResponse getOrganization(@AuthenticationPrincipal Jwt token) {
+		return tenantAccountService.getOrganization(organizationId(token), token.getSubject());
 	}
 
 	@PutMapping("/organization")

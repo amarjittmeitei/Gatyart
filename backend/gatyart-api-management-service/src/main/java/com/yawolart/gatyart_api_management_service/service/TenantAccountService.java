@@ -42,6 +42,11 @@ public class TenantAccountService {
 		organizationAdminService.resetPassword(organizationId, new ResetPasswordRequest(request.newPassword()));
 	}
 
+	public OrganizationResponse getOrganization(Long organizationId, String username) {
+		requireActive(organizationId, username);
+		return organizationService.get(organizationId);
+	}
+
 	@Transactional
 	public OrganizationResponse renameOrganization(Long organizationId, String username,
 			RenameOrganizationRequest request) {
